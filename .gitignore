@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 .env
 admin.json
+serviceAccountKey.json
+*serviceAccountKey*.json

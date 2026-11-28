@@ -49,24 +49,29 @@ type MediaEntry = {
 /* -------------------------------------------------------------------------- */
 /*                              HELPER FUNCTIONS                              */
 /* -------------------------------------------------------------------------- */
-
 const uploadMedia = async (
   issueId: string,
   file: File,
   type: "image" | "video",
   index = 0
-): Promise<MediaEntry> => {
-  const path = `issues/${issueId}/media/${Date.now()}-${index}-${file.name}`;
-  const storageRef = ref(storage, path);
+): Promise<MediaEntry | null> => {
+  try {
+    if (!storage) return null;
+    const path = `issues/${issueId}/media/${Date.now()}-${index}-${file.name}`;
+    const storageRef = ref(storage, path);
 
-  await uploadBytes(storageRef, file);
-  const url = await getDownloadURL(storageRef);
+    await uploadBytes(storageRef, file);
+    const url = await getDownloadURL(storageRef);
 
-  return {
-    url,
-    type,
-    uploadedAt: Timestamp.now(), // ✅ allowed inside arrays
-  };
+    return {
+      url,
+      type,
+      uploadedAt: Timestamp.now(),
+    };
+  } catch (err) {
+    console.warn("Skipping media upload (Storage unavailable):", err);
+    return null;
+  }
 };
 
 // Upload media files and append to `resolutionProof` on the issue document
@@ -116,7 +121,11 @@ export const addIssue = async (payload: AddIssuePayload): Promise<string> => {
     title: payload.title,
     description: payload.description,
     category: payload.category,
-    location: payload.location,
+    location: {
+      lat: payload.location.lat,
+      lng: payload.location.lng,
+      address: payload.location.address ?? null,
+    },
     status: "Reported",
     media: [],
     statusHistory: [
