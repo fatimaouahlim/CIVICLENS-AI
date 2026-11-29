@@ -1,7 +1,19 @@
 import { initializeApp } from "firebase/app";
+import {
+  initializeAppCheck,
+  ReCaptchaV3Provider,
+  CustomProvider,
+  type AppCheck,
+} from "firebase/app-check";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
+
+declare global {
+  interface Window {
+    FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string;
+  }
+}
 
 // Firebase configuration
 // Replace with your Firebase project config
@@ -20,6 +32,40 @@ const app = initializeApp(firebaseConfig);
 if (import.meta.env.DEV) {
   console.info("[CivicLens] Firebase initialized.");
 }
+
+// Initialize App Check (with debug token support in development)
+let appCheck: AppCheck | undefined;
+
+if (typeof window !== "undefined") {
+  if (import.meta.env.DEV) {
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN =
+      import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
+  }
+
+  const recaptchaSiteKey = import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY;
+
+  if (recaptchaSiteKey) {
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } else if (import.meta.env.DEV) {
+    // In local development, Firebase App Check exchanges self.FIREBASE_APPCHECK_DEBUG_TOKEN
+    // directly with the App Check backend without invoking the underlying provider.
+    appCheck = initializeAppCheck(app, {
+      provider: new CustomProvider({
+        getToken: async () => {
+          throw new Error(
+            "App Check debug token is inactive and VITE_FIREBASE_RECAPTCHA_SITE_KEY is not configured."
+          );
+        },
+      }),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
+}
+
+export { appCheck };
 
 // Initialize services
 export const auth = getAuth(app);
